@@ -509,6 +509,9 @@ literal `$`; an out-of-range or non-participating group expands to `""`).
 Masking never raises: an uncompilable regex, a blank/malformed/unsupported path, a non-JSON body,
 or a missing/`None` field all degrade to a no-op. Stacktraces and log messages are never masked.
 
+The rules and the hook run on the whole body. A response body is cut to 1024 characters only
+afterwards, so a path rule applies however long the body is.
+
 **Credential and cookie headers are never sent.** Before any rule runs, `RequestWriter` and
 `ResponseWriter` drop these headers from their records, whatever their letter case:
 `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `Api-Key`,

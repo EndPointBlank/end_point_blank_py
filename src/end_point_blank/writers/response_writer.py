@@ -58,7 +58,7 @@ class ResponseWriter:
                 "status": status,
                 # ``Set-Cookie`` is never sent (``SENSITIVE_HEADERS``, sc-1470).
                 "headers": without_sensitive_headers(headers),
-                "body": _truncate(body),
+                "body": body,
                 "sent_at": datetime.now(timezone.utc).isoformat(),
                 "route": route,
                 "method": environ.get("REQUEST_METHOD") if environ else None,
@@ -69,6 +69,10 @@ class ResponseWriter:
             }
             from ..masking import apply as _mask
             payload = _mask(payload, "response", config.masking_rules, config.mask_hook)
+            # Only after masking: a cut JSON body no longer parses, so a path
+            # rule would find nothing to mask in it (sc-1795).
+            if isinstance(payload, dict) and isinstance(payload.get("body"), str):
+                payload = {**payload, "body": _truncate(payload["body"])}
             _writer().write([payload])
         except Exception as exc:
             log_unsent("ResponseWriter write", exc)
@@ -83,7 +87,5 @@ def _writer():
     )
 
 
-def _truncate(body: Optional[str]) -> Optional[str]:
-    if body is None:
-        return None
+def _truncate(body: str) -> str:
     return body[:1024] + "..." if len(body) > 1024 else body
