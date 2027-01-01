@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.14.1
+
+### Security
+
+- **Masking rules apply to response bodies over 1024 characters (sc-1795).** The Django middleware's
+  response record cut the body to 1024 characters before masking it. A longer JSON body no longer
+  parsed, so a rule with a `path` (such as `$.password`) masked nothing and a value in the first
+  1024 characters was sent as it was. The body is now masked whole and then cut. `mask_hook` also
+  receives the whole body. The WSGI middleware (Flask) never sends a response body, and request
+  bodies were already masked whole.
+
+### Documentation
+
+- **Versions are declared as `"1"`, not `"v1"`.** The endpoint registration
+  examples used `"v1"`, which never matches the `"1"` read from a request. An
+  endpoint already registered as `"v1"` should change to `"1"`: until it does,
+  its calls are not counted against that version and its `Deprecation` and
+  `Sunset` headers are never sent.
+
 ## 0.14.0
 
 ### Added

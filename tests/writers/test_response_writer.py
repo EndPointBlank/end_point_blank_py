@@ -6,6 +6,7 @@ response bodies are unbounded and the payload is not.
 The request/method correlation contract is covered in ``tests/test_response_writer.py``.
 """
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -115,6 +116,44 @@ class TestMasking:
         ]
 
         assert '"token": "[redacted]"' in write_and_capture(body='{"token":"abc123"}')["body"]
+
+    def test_a_path_rule_masks_a_body_longer_than_the_limit(self, _reset):
+        # sc-1795: the body used to be cut first, and the cut JSON no longer
+        # parsed, so $.password found nothing and the value was sent.
+        _reset.masking_rules = [
+            {"target": "response_body", "path": "$.password", "replacement_value": "[redacted]"}
+        ]
+        body = json.dumps({"password": "hunter2", "pad": "x" * 2000})
+
+        recorded = write_and_capture(body=body)["body"]
+
+        assert "hunter2" not in recorded
+        assert recorded.startswith('{"password": "[redacted]"')
+        assert recorded.endswith("...")
+        assert len(recorded) == 1027
+
+    def test_a_regex_rule_masks_a_value_the_limit_would_have_split(self, _reset):
+        _reset.masking_rules = [
+            {"target": "response_body", "regex": r"\d{16}", "replacement_value": "[card]"}
+        ]
+
+        recorded = write_and_capture(body="x" * 1016 + "4111111111111111")["body"]
+
+        assert "4111" not in recorded
+
+    def test_the_hook_sees_the_whole_body_and_its_result_is_shortened(self, _reset):
+        seen = []
+
+        def hook(payload, record_type):
+            seen.append(payload["body"])
+            return {**payload, "body": "y" * 3000}
+
+        _reset.mask_hook = hook
+
+        recorded = write_and_capture(body="x" * 5000)["body"]
+
+        assert seen == ["x" * 5000]
+        assert recorded == "y" * 1024 + "..."
 
 
 class TestWriterSelection:

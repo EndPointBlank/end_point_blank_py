@@ -16,14 +16,14 @@ def versioned(versions: List[str]):
     shipping code. This reports which versions exist, not what they mean::
 
         @app.route("/api/users")
-        @versioned(["v1", "v2"])
+        @versioned(["1", "2"])
         def list_users():
             return []
 
     Multiple ``@versioned`` decorators can be stacked on the same function; the
     versions merge, deduplicated, in declaration order.
 
-    :param versions: List of version strings (e.g. ``["v1", "v2"]``).
+    :param versions: List of version strings (e.g. ``["1", "2"]``).
     """
     def decorator(func):
         existing = getattr(func, "_epb_versions", [])

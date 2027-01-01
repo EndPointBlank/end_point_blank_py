@@ -14,13 +14,13 @@ def versioned(versions: List[str]):
     managed in the EndPointBlank portal, where changing it does not require
     shipping code. This reports which versions exist, not what they mean::
 
-        @versioned(["v1", "v2"])
+        @versioned(["1", "2"])
         def user_list(request):
             ...
 
     Stacked decorators merge, deduplicated, in declaration order.
 
-    :param versions: List of version strings (e.g. ``["v1", "v2"]``).
+    :param versions: List of version strings (e.g. ``["1", "2"]``).
     """
     def decorator(func):
         existing = getattr(func, "_epb_versions", [])
