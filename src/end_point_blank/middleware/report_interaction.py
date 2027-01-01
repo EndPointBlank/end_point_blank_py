@@ -94,13 +94,13 @@ class ReportInteractionMiddleware:
 
     Wrap your WSGI application at startup::
 
-        from end_point_blank.middleware import ReportInteractionMiddleware
+        from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
 
         app = ReportInteractionMiddleware(app)
 
     For Flask::
 
-        from end_point_blank.middleware import ReportInteractionMiddleware
+        from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
 
         app.wsgi_app = ReportInteractionMiddleware(app.wsgi_app)
 

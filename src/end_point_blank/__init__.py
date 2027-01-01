@@ -12,15 +12,21 @@ Quick start::
         client_id="your-client-id",
         client_secret="your-client-secret",
         app_name="my-app",
+        application_version="1.0.0",  # required to register endpoints
         environment="production",
     )
 
-    # WSGI middleware (works with any WSGI app)
-    from end_point_blank.middleware import ReportInteractionMiddleware
-    app = ReportInteractionMiddleware(app)
+    # WSGI middleware. This is Flask; for any other WSGI app, use
+    # app = ReportInteractionMiddleware(app)
+    from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
+    app.wsgi_app = ReportInteractionMiddleware(app.wsgi_app)
 
     # Flask decorators
     from end_point_blank.flask import authenticated, authorized, versioned
+
+    # Register your endpoints once, after every route is defined
+    from end_point_blank.flask import register_flask_endpoints
+    register_flask_endpoints(app)
 
     # Django middleware: add "end_point_blank.django.ReportInteractionMiddleware"
     # to settings.MIDDLEWARE
