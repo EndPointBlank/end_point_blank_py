@@ -443,7 +443,7 @@ incoming traffic with known endpoints:
 from end_point_blank.flask import register_flask_endpoints, versioned
 
 @app.route("/api/v1/users")
-@versioned(["v1", "v2"], state="Current")
+@versioned(["1", "2"], state="Current")
 def list_users():
     return []
 
@@ -455,7 +455,7 @@ with app.app_context():
 # Django — call once in AppConfig.ready().
 from end_point_blank.django import register_django_endpoints, versioned
 
-@versioned(["v1"], state="Deprecated")
+@versioned(["1"], state="Deprecated")
 def user_list(request):
     ...
 
@@ -466,6 +466,12 @@ class MyAppConfig(AppConfig):
 
 `@versioned(versions, state="__default__")` can be stacked multiple times on the same view to
 declare more than one lifecycle state (e.g. `"Current"` vs. `"Deprecated"`).
+
+**Declare a version as the number alone: `"1"`, not `"v1"`.** `Accept: application/vnd.api.v1+json`,
+`X-Api-Version: v1`, `?version=v1` and `/v1/` in the path are all read as `"1"`, and EndPointBlank
+compares the two strings exactly. An endpoint declared as `"v1"` is still authorized, but its calls
+are not counted against that version, and callers never get its `Deprecation` and `Sunset` headers.
+With your own `version_finder`, declare exactly the strings it returns.
 
 ### Data masking
 
@@ -736,7 +742,7 @@ app = Flask(__name__)
 app.wsgi_app = ReportInteractionMiddleware(app.wsgi_app)
 
 @app.route("/api/v1/users")
-@versioned(["v1"], state="Current")
+@versioned(["1"], state="Current")
 @authorized
 def list_users():
     return []
@@ -759,7 +765,7 @@ MIDDLEWARE = [
 # views.py
 from end_point_blank.django import authenticated, authorized, versioned
 
-@versioned(["v1", "v2"], state="Current")
+@versioned(["1", "2"], state="Current")
 @authorized
 def user_list(request):
     ...
