@@ -6,6 +6,8 @@ and a default overwriting a previously set value is silent misconfiguration.
 """
 
 import importlib
+import re
+from pathlib import Path
 
 import pytest
 
@@ -242,6 +244,14 @@ class TestConfigureIsAllOrNothing:
 class TestThePublicSurface:
     def test_the_names_the_readme_documents_are_importable(self):
         assert {"configure", "Configuration", "LogMode", "UnauthorizedError", "VERSION"} <= set(epb.__all__)
+
+    def test_every_import_the_readme_shows_works(self):
+        readme = (Path(__file__).parent.parent / "README.md").read_text()
+        imports = set(re.findall(r"^from end_point_blank[\w.]* import (?:\([^)]*\)|.+)$", readme, re.M))
+
+        assert len(imports) > 5
+        for line in sorted(imports):
+            exec(line, {})
 
     def test_configuration_is_shared_with_the_library_internals(self):
         # configure() writes to the singleton every command reads from; a second

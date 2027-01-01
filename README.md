@@ -7,22 +7,10 @@ error/request/response/log reporting, and client-side data masking.
 
 ## Installation
 
-The package is **not yet published to PyPI**. Install it from source or as a git dependency.
+The package is on [PyPI](https://pypi.org/project/end-point-blank-py/):
 
 ```sh
 pip install end-point-blank-py
-```
-
-Until it's published, install directly from git:
-
-```sh
-pip install "git+https://github.com/EndPointBlank/end_point_blank_py.git"
-```
-
-or add it to your `pyproject.toml` / `requirements.txt` as a VCS dependency:
-
-```
-end-point-blank-py @ git+https://github.com/EndPointBlank/end_point_blank_py.git
 ```
 
 Framework extras are available if you want Flask/Django installed alongside it:
@@ -43,17 +31,32 @@ epb.configure(
     client_id="your-client-id",
     client_secret="your-client-secret",
     app_name="my-app",
+    application_version="1.0.0",  # required to register endpoints: your release or git SHA
     environment="production",
 )
 
-# Wrap any WSGI app to report requests/responses/errors automatically.
-from end_point_blank.middleware import ReportInteractionMiddleware
+# Report requests/responses/errors automatically. This is Flask; for any other WSGI app,
+# use app = ReportInteractionMiddleware(app).
+from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
 
-app = ReportInteractionMiddleware(app)
+app.wsgi_app = ReportInteractionMiddleware(app.wsgi_app)
 ```
 
-That's it — every request/response passing through the wrapped app is now reported to
-EndPointBlank, and unhandled exceptions are captured and sent as error reports.
+Every request/response passing through the wrapped app is now reported to EndPointBlank, and
+unhandled exceptions are captured and sent as error reports.
+
+Then register your endpoints, once, at startup. Nothing does this for you, and your endpoints do
+not appear in EndPointBlank until you do:
+
+```python
+# Flask, after every route is defined
+from end_point_blank.flask import register_flask_endpoints
+
+register_flask_endpoints(app)
+```
+
+For Django, and for declaring the API versions a route serves, see
+[Endpoint registration](#endpoint-registration-flask--django).
 
 ## Configuration
 
@@ -83,7 +86,7 @@ called with an explicit value for that setting.
 | `worker_count` | — | `4` | Number of background worker threads used when `log_mode=LogMode.DELAYED`. |
 | `log_mode` | — | `LogMode.DIRECT` | `LogMode.DIRECT` sends synchronously; `LogMode.DELAYED` queues onto background workers. |
 | `version_finder` | — | `None` | Optional callable `(environ) -> str \| None` for custom API-version detection, overriding the built-in header/query/path lookup. |
-| `application_version` | — | `None` | Overrides the app version sent in endpoint updates. |
+| `application_version` | — | `None` | Your app's own version, such as a release number or git SHA. **Required to register endpoints:** without it EndPointBlank refuses the registration with `422` (`app_version can't be blank`), which the SDK logs as an error and does not raise. |
 | `token_ttl` | — | `None` | Optional access-token TTL (seconds) sent to the token endpoint. |
 | `cache_ttl` | — | `300` | Seconds a successful authorization result is cached (keyed on client-auth + path + method). `0` disables the cache. `None`, a negative number or a non-`int` raises `ValueError` — see [`cache_ttl`](#cache_ttl). |
 | `trust_proxy_headers` | — | `True` | Whether the per-request `scheme`/`host`/`port` report honors `X-Forwarded-Proto`/`-Host`/`-Port`. See [Reported base URL](#reported-base-url). |
@@ -405,7 +408,7 @@ arrives, so a refused or failed authorization never names an earlier caller.
   reporting it, since unauthorized access is expected/normal traffic).
 
 ```python
-from end_point_blank.middleware import ReportInteractionMiddleware
+from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
 
 app = ReportInteractionMiddleware(app)  # wraps any WSGI callable
 ```
@@ -443,7 +446,7 @@ incoming traffic with known endpoints:
 from end_point_blank.flask import register_flask_endpoints, versioned
 
 @app.route("/api/v1/users")
-@versioned(["1", "2"], state="Current")
+@versioned(["1", "2"])
 def list_users():
     return []
 
@@ -455,7 +458,7 @@ with app.app_context():
 # Django — call once in AppConfig.ready().
 from end_point_blank.django import register_django_endpoints, versioned
 
-@versioned(["1"], state="Deprecated")
+@versioned(["1"])
 def user_list(request):
     ...
 
@@ -464,8 +467,11 @@ class MyAppConfig(AppConfig):
         register_django_endpoints()
 ```
 
-`@versioned(versions, state="__default__")` can be stacked multiple times on the same view to
-declare more than one lifecycle state (e.g. `"Current"` vs. `"Deprecated"`).
+Set `application_version` in `configure()` first: a registration without one is refused.
+
+`@versioned(versions)` can be stacked on the same view; the versions merge. Lifecycle state
+(`"Current"`, `"Deprecated"`) is managed in the EndPointBlank portal, not in code. Flask routes
+with no `@versioned` are registered without a version; Django views with none are left out.
 
 **Declare a version as the number alone: `"1"`, not `"v1"`.** `Accept: application/vnd.api.v1+json`,
 `X-Api-Version: v1`, `?version=v1` and `/v1/` in the path are all read as `"1"`, and EndPointBlank
@@ -726,7 +732,7 @@ names it) and rotate it if the secret was lost.
 ### WSGI (any framework)
 
 ```python
-from end_point_blank.middleware import ReportInteractionMiddleware
+from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
 
 app = ReportInteractionMiddleware(app)
 ```
@@ -735,14 +741,14 @@ app = ReportInteractionMiddleware(app)
 
 ```python
 from flask import Flask
-from end_point_blank.middleware import ReportInteractionMiddleware
+from end_point_blank.middleware.report_interaction import ReportInteractionMiddleware
 from end_point_blank.flask import authenticated, authorized, versioned, register_flask_endpoints
 
 app = Flask(__name__)
 app.wsgi_app = ReportInteractionMiddleware(app.wsgi_app)
 
 @app.route("/api/v1/users")
-@versioned(["1"], state="Current")
+@versioned(["1"])
 @authorized
 def list_users():
     return []
@@ -765,7 +771,7 @@ MIDDLEWARE = [
 # views.py
 from end_point_blank.django import authenticated, authorized, versioned
 
-@versioned(["1", "2"], state="Current")
+@versioned(["1", "2"])
 @authorized
 def user_list(request):
     ...
